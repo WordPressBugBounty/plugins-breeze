@@ -614,6 +614,38 @@ final class Execute_Cache {
 	}
 
 	/**
+	 * Whether the visitor has a WooCommerce session, which can hold notices for that shopper only.
+	 *
+	 * @return bool
+	 */
+	public static function has_woocommerce_session_cookie(): bool {
+		foreach ( array_keys( $_COOKIE ) as $cookie_name ) {
+			if ( 0 === strpos( (string) $cookie_name, 'wp_woocommerce_session_' ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether the visitor unlocked a password-protected post.
+	 *
+	 * That cookie shows the post's real content, so this request must not use the shared cache.
+	 *
+	 * @return bool
+	 */
+	public static function has_post_password_cookie(): bool {
+		foreach ( array_keys( $_COOKIE ) as $cookie_name ) {
+			if ( 0 === strpos( (string) $cookie_name, 'wp-postpass_' ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Main entry point, equivalent to the top-level logic in `execute-cache.php`.
 	 *
 	 * This is designed to be invoked once from `advanced-cache.php`, e.g.:
@@ -689,8 +721,6 @@ final class Execute_Cache {
 			return;
 		}
 
-		self::send_variation_etag( $context->variation );
-
 		// Page-level exclusion rules.
 		$is_excluded = self::is_excluded_page( $config, $context );
 		if ( ! $is_excluded && ! empty( self::$original_request ) ) {
@@ -726,7 +756,7 @@ final class Execute_Cache {
 		}
 
 		// Serve from cache when possible.
-		if ( $enable_html_cache && ! $skip_page_cache_for_bot ) {
+		if ( $enable_html_cache && ! $skip_page_cache_for_bot && ! self::has_woocommerce_session_cookie() && ! self::has_post_password_cookie() ) {
 			self::try_serve_cache( $config, $context, $detect );
 		}
 		// No cache hit: register output buffering callback to generate cache.
@@ -753,15 +783,17 @@ final class Execute_Cache {
 	}
 
 	/**
-	 * Send the same canonical ETag used by normal and early execution.
+	 * Send an ETag for a variation page that changes whenever its cache file is rebuilt.
 	 *
-	 * @param \Breeze_Cache_Variation_Context $variation Canonical variation.
+	 * @param \Breeze_Cache_Variation_Context $variation       Canonical variation.
+	 * @param string                          $cache_file_path Cache file path.
+	 * @param int                             $modified_time   Cache file modification time.
 	 *
 	 * @return void
 	 */
-	private static function send_variation_etag( \Breeze_Cache_Variation_Context $variation ): void {
+	public static function send_variation_etag( \Breeze_Cache_Variation_Context $variation, string $cache_file_path, int $modified_time ): void {
 		if ( '' !== $variation->get_key() && ! headers_sent() ) {
-			header( 'ETag: "breeze-' . $variation->get_key() . '"' );
+			header( 'ETag: "breeze-' . md5( $cache_file_path . '|' . $modified_time ) . '"' );
 		}
 	}
 
@@ -1025,8 +1057,8 @@ final class Execute_Cache {
 
 		$variation = \breeze_get_cache_variation_context( $config );
 
-		// URL used as cache key base (preserves existing query string normalization logic).
-		$cache_key_url = $variation->append_to_cache_key( self::build_cache_key_url() );
+		// One folder per URL so URL purges also clear every variation; the file suffix keeps variations apart.
+		$cache_key_url = self::build_cache_key_url();
 
 		$filename_guest_suffix = '';
 		$filename              = $cache_key_url;
@@ -1500,6 +1532,7 @@ final class Execute_Cache {
 		// Send Last-Modified header for future 304 checks
 		if ( false !== $cache_modified_time ) {
 			header( 'Last-Modified: ' . gmdate( 'D, d M Y H:i:s', $cache_modified_time ) . ' GMT' );
+			self::send_variation_etag( $context->variation, $path, $cache_modified_time );
 		}
 
 		$client_support_gzip = true;
@@ -1917,8 +1950,15 @@ final class Page_Cache_Handler {
 		// Allow plugins to modify the buffer before caching.
 		$buffer = (string) \apply_filters( 'breeze_cache_buffer_before_processing', $buffer );
 
+		// WooCommerce notices and an unlocked protected post belong to one visitor, so the page must never be stored.
+		// The mini-cart block prints a blank notice inside <template>. Browsers do not show it, so it must not block the cache.
+		$visible_markup      = preg_replace( '#<template\b[^>]*>.*?</template>#is', '', $buffer );
+		$is_shopper_specific = Execute_Cache::has_woocommerce_session_cookie()
+			|| Execute_Cache::has_post_password_cookie()
+			|| 1 === preg_match( '/class\s*=\s*["\'][^"\']*(?<![\w-])(?:woocommerce-(?:message|error|info)|wc-block-components-notice-banner)(?![\w-])/i', $visible_markup );
+
 		// The key was added after existing configs were written. A missing value stays on.
-		if ( true === filter_var( $this->config['cache_options']['breeze-enable-html-cache'] ?? '1', FILTER_VALIDATE_BOOLEAN ) ) {
+		if ( ! $is_shopper_specific && true === filter_var( $this->config['cache_options']['breeze-enable-html-cache'] ?? '1', FILTER_VALIDATE_BOOLEAN ) ) {
 			$blog_id_requested = isset( $this->config['blog_id'] ) ? (int) $this->config['blog_id'] : 0;
 			$cache_base_path   = \breeze_get_cache_base_path( false, $blog_id_requested );
 			$path              = $cache_base_path . hash( 'sha256', $this->context->cache_key_url );
@@ -1982,6 +2022,13 @@ final class Page_Cache_Handler {
 			);
 
 			$buffer = (string) \mb_decode_numericentity( $buffer, array( 0x80, 0x10FFFF, 0, ~0 ), 'UTF-8' );
+		}
+
+		// no-store also keeps Varnish from giving this response to other visitors.
+		if ( $is_shopper_specific ) {
+			\nocache_headers();
+
+			return $buffer;
 		}
 		// HTML double check START
 		// The key was added after existing configs were written. A missing value stays on.
@@ -2161,6 +2208,7 @@ final class Page_Cache_Handler {
 			// Set cache provider header if cache file did not previously exist.
 			header( 'Cache-Provider:CLOUDWAYS-CACHE-' . $X1 . 'C' );
 			header( 'Last-Modified: ' . gmdate( 'D, d M Y H:i:s', $modified_time ) . ' GMT' );
+			Execute_Cache::send_variation_etag( $this->context->variation, $cache_file_path, $modified_time );
 			if (
 			! empty( $this->config['cache_options']['breeze-gzip-compression'] ) &&
 			Execute_Cache::should_bypass_php_gzip()

@@ -100,7 +100,7 @@ $icon = BREEZE_PLUGIN_URL . 'assets/images/file-active.png';
                 $disable_overlay = ' br-apply-disable';
             }
             ?>
-            <div class="br-beta br-option-item<?php echo $disable_overlay; ?>">
+            <div class="br-beta br-option-item<?php echo esc_attr( $disable_overlay ); ?>">
                 <div class="br-label">
                     <div class="br-option-text">
                         <?php esc_html_e( 'Refresh Cached Page Parts', 'breeze' ); ?>
@@ -153,12 +153,7 @@ $icon = BREEZE_PLUGIN_URL . 'assets/images/file-active.png';
                 <?php
 
 
-                $dc_enabled       = isset( $options['breeze-html-doublecheck'] ) ? filter_var( $options['breeze-html-doublecheck'], FILTER_VALIDATE_BOOLEAN ) : false;
-                $is_front_display = '';
-                if ( false === $dc_enabled ) {
-                    $is_front_display = ' style="display: none"';
-                }
-
+                $dc_enabled = isset( $options['breeze-html-doublecheck'] ) ? filter_var( $options['breeze-html-doublecheck'], FILTER_VALIDATE_BOOLEAN ) : false;
 
                 $doublecheck_elements = '';
                 if ( ! empty( $options['breeze-doublecheck-elements'] ) ) {
@@ -167,7 +162,7 @@ $icon = BREEZE_PLUGIN_URL . 'assets/images/file-active.png';
                 }
 
                 ?>
-                <div class="br-beta br-option-item" <?php echo $is_front_display; ?>>
+                <div class="br-beta br-option-item" <?php echo ( false === $dc_enabled ) ? ' style="display: none"' : ''; ?>>
                     <div class="br-label">
                         <div class="br-option-text">
                             <?php esc_html_e( 'Page Parts To Refresh', 'breeze' ); ?>
@@ -240,9 +235,7 @@ $icon = BREEZE_PLUGIN_URL . 'assets/images/file-active.png';
                                 if ( $select_active === (string) $value || empty( $select_active ) ) {
                                     $selected = 'selected';
                                 }
-                                $value = esc_attr($value);
-                                $label = esc_html($label);
-                                echo "<option value='{$value}' {$selected}>{$label}</option>";
+                                echo "<option value='" . esc_attr( $value ) . "' " . esc_attr( $selected ) . '>' . esc_html( $label ) . '</option>';
                             }
                             ?>
                         </select>
@@ -253,14 +246,10 @@ $icon = BREEZE_PLUGIN_URL . 'assets/images/file-active.png';
 
                 <!-- START OPTION -->
                 <?php
-                $dc_enabled       = isset( $options['breeze-html-doublecheck'] ) ? filter_var( $options['breeze-html-doublecheck'], FILTER_VALIDATE_BOOLEAN ) : false;
-                $is_front_display = '';
-                if ( false === $dc_enabled ) {
-                    $is_front_display = ' style="display: none"';
-                }
+                $dc_enabled = isset( $options['breeze-html-doublecheck'] ) ? filter_var( $options['breeze-html-doublecheck'], FILTER_VALIDATE_BOOLEAN ) : false;
                 ?>
 
-                <div class="br-beta br-option-item" <?php echo $is_front_display; ?>>
+                <div class="br-beta br-option-item" <?php echo ( false === $dc_enabled ) ? ' style="display: none"' : ''; ?>>
                     <div class="br-label">
                         <div class="br-option-text">
                             <?php esc_html_e( 'Show Loading Overlay', 'breeze' ); ?>
@@ -303,14 +292,10 @@ $icon = BREEZE_PLUGIN_URL . 'assets/images/file-active.png';
 
             <!-- START OPTION -->
             <?php
-            $dc_enabled       = isset( $options['breeze-html-doublecheck-loader'] ) ? filter_var( $options['breeze-html-doublecheck-loader'], FILTER_VALIDATE_BOOLEAN ) : false;
-            $is_front_display = '';
-            if ( false === $dc_enabled ) {
-                $is_front_display = ' style="display: none"';
-            }
+            $dc_enabled = isset( $options['breeze-html-doublecheck-loader'] ) ? filter_var( $options['breeze-html-doublecheck-loader'], FILTER_VALIDATE_BOOLEAN ) : false;
             ?>
 
-            <div class="br-beta br-option-item" <?php echo $is_front_display; ?>>
+            <div class="br-beta br-option-item" <?php echo ( false === $dc_enabled ) ? ' style="display: none"' : ''; ?>>
                 <div class="br-label">
                     <div class="br-option-text">
                         <?php esc_html_e( 'Overlay Color', 'breeze' ); ?>
@@ -343,21 +328,15 @@ $icon = BREEZE_PLUGIN_URL . 'assets/images/file-active.png';
             <?php
             // Exclusions apply whenever Double-check runs, so this row follows
             // Refresh Cached Page Parts. The loader toggle only reveals Overlay Color.
-            $dc_enabled       = isset( $options['breeze-html-doublecheck'] ) ? filter_var( $options['breeze-html-doublecheck'], FILTER_VALIDATE_BOOLEAN ) : false;
-            $is_front_display = '';
-            if ( false === $dc_enabled ) {
-                $is_front_display = ' style="display: none"';
-            }
-
+            $dc_enabled = isset( $options['breeze-html-doublecheck'] ) ? filter_var( $options['breeze-html-doublecheck'], FILTER_VALIDATE_BOOLEAN ) : false;
 
             $doublecheck_elements = '';
             if ( ! empty( $options['breeze-doublecheck-exclude-url'] ) ) {
-                $output               = implode( "\n", $options['breeze-doublecheck-exclude-url'] );
-                $doublecheck_elements = esc_textarea( $output );
+                $doublecheck_elements = implode( "\n", $options['breeze-doublecheck-exclude-url'] );
             }
 
             ?>
-            <div class="br-beta br-option-item" <?php echo $is_front_display; ?>>
+            <div class="br-beta br-option-item" <?php echo ( false === $dc_enabled ) ? ' style="display: none"' : ''; ?>>
                 <div class="br-label">
                     <div class="br-option-text">
                         <?php esc_html_e( 'Do Not Refresh On These Pages', 'breeze' ); ?>
@@ -365,7 +344,7 @@ $icon = BREEZE_PLUGIN_URL . 'assets/images/file-active.png';
                 </div>
                 <div class="br-option">
 					<textarea cols="100" rows="7" id="doublecheck-exclude-url" name="doublecheck-exclude-url"
-                              placeholder="Example:&#10;yourwebsite.com/posttype/post"><?php echo $doublecheck_elements; ?></textarea>
+                              placeholder="Example:&#10;yourwebsite.com/posttype/post"><?php echo esc_textarea( $doublecheck_elements ); ?></textarea>
                     <div class="br-note">
                         <p>
                             <?php

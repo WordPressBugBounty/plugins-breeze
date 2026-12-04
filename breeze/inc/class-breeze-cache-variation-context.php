@@ -242,7 +242,7 @@ final class Breeze_Cache_Variation_Context {
 	}
 
 	/**
-	 * Return the stable key for page-cache keys and ETags.
+	 * Return the stable key used for asset suffixes.
 	 *
 	 * @return string Empty for the default context.
 	 */
@@ -274,23 +274,6 @@ final class Breeze_Cache_Variation_Context {
 	 */
 	public function get_allowlist() {
 		return $this->allowlist;
-	}
-
-	/**
-	 * Append the context to a page cache key without exposing raw values.
-	 *
-	 * @param string $cache_key Existing URL cache key.
-	 *
-	 * @return string
-	 */
-	public function append_to_cache_key( $cache_key ) {
-		if ( ! $this->valid || '' === $this->key ) {
-			return (string) $cache_key;
-		}
-
-		$separator = false !== strpos( (string) $cache_key, '?' ) ? '&' : '?';
-
-		return (string) $cache_key . $separator . 'breeze_variation=' . $this->key;
 	}
 
 	/**

@@ -16,12 +16,12 @@ class Breeze_MinificationHtml extends Breeze_MinificationBase {
 	private $internal_exclude_tag  = 'breeze-wp-comments-exclude';
 
 	public function read( $options ) {
+		// Set before the lock check: every fallback in getcontent() returns this.
+		$this->original_content = $this->content;
 		$this_path_url = $this->get_cache_file_url( '' );
 		if ( false === breeze_is_process_locked( $this_path_url ) ) {
 			$this->do_process = breeze_lock_cache_process( $this_path_url );
 		} else {
-			$this->original_content = $this->content;
-
 			return true;
 		}
 

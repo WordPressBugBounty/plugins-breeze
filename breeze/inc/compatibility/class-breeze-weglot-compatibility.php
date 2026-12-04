@@ -36,6 +36,29 @@ class Breeze_Weglot_Compatibility {
 				'get_original_language_for_config',
 			)
 		);
+		add_filter( 'breeze_collect_urls_for_cache_purge', array( $this, 'add_translated_urls' ), 10, 2 );
+	}
+
+	/**
+	 * Add the post's Weglot language URLs (e.g. /fr/sample-page/) to the cache purge list.
+	 *
+	 * @param array $urls    URLs to purge.
+	 * @param int   $post_id Post ID.
+	 *
+	 * @return array
+	 */
+	public function add_translated_urls( $urls, $post_id ) {
+		$home      = trailingslashit( home_url() );
+		$permalink = str_replace( '__trashed', '', (string) ( is_array( $urls ) && isset( $urls[0] ) ? $urls[0] : get_permalink( $post_id ) ) );
+		if ( ! is_array( $urls ) || 0 !== strpos( $permalink, $home ) || ! $this->is_active() ) {
+			return $urls;
+		}
+
+		foreach ( $this->get_destination_languages() as $language ) {
+			$urls[] = $home . $language . '/' . substr( $permalink, strlen( $home ) );
+		}
+
+		return $urls;
 	}
 
 	/**

@@ -4,7 +4,7 @@ Tags: cache,caching, performance, wp-cache, cdn
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.6.5
+Stable tag: 2.6.6
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -157,6 +157,17 @@ Yes. The process of setting up CloudFlare with Breeze is easy. Check out the fol
 Using Gzip, Breeze compresses the request files, further reducing the size of the download files and speeding up the user experience.
 
 == Changelog ==
+
+= 2.6.6 =
+
+* Security: Delayed JavaScript only runs the scripts Breeze itself delayed.
+* Security: Minifying CSS no longer reads other files stored on your server.
+* Security: Minifying JavaScript no longer reads other files stored on your server.
+* Security: Additional Security Guard Rails implemented for password protected content.
+* Fix: Pages no longer load blank while CSS or JS is being minified.
+* Fix: After you edit a page, visitors see the new version instead of an older copy, including translated pages (Weglot).
+* Fix: The WooCommerce "added to your cart" message is no longer shown to other visitors.
+* Improvement: Fixed more Plugin Check issues to meet WordPress.org plugin standards.
 
 = 2.6.5 =
 

@@ -61,12 +61,12 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 		$this->breeze_minified_css_hashes = $options['breeze_minified_css_hashes'];
 		$this->include_imported_css       = filter_var( $options['include_imported_css'], FILTER_VALIDATE_BOOLEAN );
 
+		// Set before the lock check: every fallback in getcontent() returns this.
+		$this->original_content = $this->content;
 		$this_path_url = $this->get_cache_file_url( 'css' );
 		if ( false === breeze_is_process_locked( $this_path_url ) ) {
 			$this->do_process = breeze_lock_cache_process( $this_path_url );
 		} else {
-			$this->original_content = $this->content;
-
 			return true;
 		}
 
@@ -550,9 +550,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 
 					if ( class_exists( 'MatthiasMullie\Minify\CSS' ) ) {
 						// $tmp_code = trim( Minify_CSS_Compressor::process( $code ) );
-						$minifier = new MatthiasMullie\Minify\CSS();
-						$minifier->add( $code );
-						$tmp_code = $minifier->minify();
+						$tmp_code = $this->minify_css_string( $code );
 
 					} elseif ( class_exists( 'CSSmin' ) ) {
 						$cssmin = new CSSmin();
@@ -610,9 +608,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 
 				if ( class_exists( 'MatthiasMullie\Minify\CSS' ) ) {
 					// $tmp_code = trim( Minify_CSS_Compressor::process( $css ) );
-					$minifier = new MatthiasMullie\Minify\CSS();
-					$minifier->add( $css );
-					$tmp_code = $minifier->minify();
+					$tmp_code = $this->minify_css_string( $css );
 
 				} elseif ( class_exists( 'CSSmin' ) ) {
 					$cssmin = new CSSmin();
@@ -753,6 +749,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 		update_option( 'breeze_minified_hashes', $breeze_minified_hashes );
 	}
 
+	// phpcs:disable WordPress.WP.EnqueuedResources.NonEnqueuedStylesheet -- Writes the minified CSS links into the finished page HTML from the output buffer, where wp_enqueue_style() no longer applies.
 	// Returns the content
 	public function getcontent() {
 
@@ -804,9 +801,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 
 							if ( class_exists( 'MatthiasMullie\Minify\CSS' ) ) {
 								// $tmp_code = trim( Minify_CSS_Compressor::process( $this->defer_inline ) );
-								$minifier = new MatthiasMullie\Minify\CSS();
-								$minifier->add( $this->defer_inline );
-								$tmp_code = $minifier->minify();
+								$tmp_code = $this->minify_css_string( $this->defer_inline );
 
 							} elseif ( class_exists( 'CSSmin' ) ) {
 								$cssmin   = new CSSmin();
@@ -867,9 +862,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 
 						if ( class_exists( 'MatthiasMullie\Minify\CSS' ) ) {
 							// $tmp_code = trim( Minify_CSS_Compressor::process( $this->defer_inline ) );
-							$minifier = new MatthiasMullie\Minify\CSS();
-							$minifier->add( $this->defer_inline );
-							$tmp_code = $minifier->minify();
+							$tmp_code = $this->minify_css_string( $this->defer_inline );
 
 						} elseif ( class_exists( 'CSSmin' ) ) {
 							$cssmin   = new CSSmin();
@@ -924,6 +917,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 		// Return the modified stylesheet
 		// return $this->content;
 	}
+	// phpcs:enable
 
 	static function fixurls( $file, $code ) {
 		$file = str_replace( BREEZE_ROOT_DIR, '/', $file );
@@ -1063,6 +1057,21 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 		}
 
 		return $code;
+	}
+
+	/**
+	 * Minify CSS without reading local files named inside it.
+	 *
+	 * @param string $css CSS text.
+	 * @return string
+	 */
+	private function minify_css_string( $css ) {
+		require_once __DIR__ . '/class-breeze-safe-css-minifier.php';
+
+		$minifier = new Breeze_Safe_CSS_Minifier();
+		$minifier->add( $css );
+
+		return $minifier->minify();
 	}
 
 	/**

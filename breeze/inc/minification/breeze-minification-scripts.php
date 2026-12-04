@@ -1,7 +1,5 @@
 <?php
 
-use MatthiasMullie\Minify;
-
 /*
  *  Based on some work of autoptimize plugin
  */
@@ -174,13 +172,13 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 	// Reads the page and collects script tags
 	public function read( $options ) {
 
+		// Set before the lock check: every fallback in getcontent() returns this.
+		$this->original_content          = $this->content;
 		$this_path_url                   = $this->get_cache_file_url( 'js' );
 		$this->breeze_minified_js_hashes = $options['breeze_minified_js_hashes'];
 		if ( false === breeze_is_process_locked( $this_path_url ) ) {
 			$this->do_process = breeze_lock_cache_process( $this_path_url );
 		} else {
-			$this->original_content = $this->content;
-
 			return true;
 		}
 
@@ -198,6 +196,9 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 
 		$this->delay_javascript   = $options['delay_javascript'];
 		$this->is_inline_delay_on = $options['is_inline_delay_on'];
+		if ( true === $this->delay_javascript ) {
+			$this->content = preg_replace( '/breeze-scripts-load(?=[^<>]*+>)/i', 'breeze-scripts-load-blocked', $this->content );
+		}
 		// only optimize known good JS?
 		$whitelistJS = apply_filters( 'breeze_filter_js_whitelist', '' );
 		if ( ! empty( $whitelistJS ) ) {
@@ -666,9 +667,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 			if ( $this->alreadyminified !== true ) {
 
 				if ( apply_filters( 'breeze_js_do_minify', true ) && ! empty( $this->full_script ) ) {
-					$minifier = new Minify\JS();
-					$minifier->add( $this->full_script );
-					$tmp_jscode = $minifier->minify();
+					$tmp_jscode = $this->minify_js_string( $this->full_script );
 
 					if ( ! empty( $tmp_jscode ) ) {
 						$this->full_script = trim( $tmp_jscode );
@@ -684,9 +683,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 					foreach ( $this->js_head_group as $jscode ) {
 						// $this->jscode has all the uncompressed code now.
 						if ( apply_filters( 'breeze_js_do_minify', true ) ) {
-							$minifier = new Minify\JS();
-							$minifier->add( $jscode );
-							$tmp_jscode = $minifier->minify();
+							$tmp_jscode = $this->minify_js_string( $jscode );
 
 							if ( ! empty( $tmp_jscode ) ) {
 								$jscode = $tmp_jscode;
@@ -702,9 +699,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 					foreach ( $this->js_footer_group as $jscode ) {
 						// $this->jscode has all the uncompressed code now.
 						if ( apply_filters( 'breeze_js_do_minify', true ) ) {
-							$minifier = new Minify\JS();
-							$minifier->add( $jscode );
-							$tmp_jscode = $minifier->minify();
+							$tmp_jscode = $this->minify_js_string( $jscode );
 
 							if ( ! empty( $tmp_jscode ) ) {
 								$jscode = $tmp_jscode;
@@ -744,9 +739,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 
 					// $this->jscode has all the uncompressed code now.
 					if ( apply_filters( 'breeze_js_do_minify', true ) ) {
-						$minifier = new Minify\JS();
-						$minifier->add( $jscode );
-						$tmp_jscode = $minifier->minify();
+						$tmp_jscode = $this->minify_js_string( $jscode );
 
 						if ( ! empty( $tmp_jscode ) ) {
 							$jscode = $tmp_jscode;
@@ -782,9 +775,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 
 					// $this->jscode has all the uncompressed code now.
 					if ( apply_filters( 'breeze_js_do_minify', true ) ) {
-						$minifier = new Minify\JS();
-						$minifier->add( $jscode );
-						$tmp_jscode = $minifier->minify();
+						$tmp_jscode = $this->minify_js_string( $jscode );
 
 						if ( ! empty( $tmp_jscode ) ) {
 							$jscode = $tmp_jscode;
@@ -925,6 +916,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 		$this->update_minified_hashes();
 	}
 
+	// phpcs:disable WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Writes the minified JS tags into the finished page HTML from the output buffer, where wp_enqueue_script() no longer applies.
 	// Returns the content
 	public function getcontent() {
 		if ( ! empty( $this->show_original_content ) ) {
@@ -945,7 +937,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 
 			foreach ( $this->jscode_inline_head as $js ) {
 				if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js ) ) {
-					$jsHead[] = '<div class="breeze-scripts-load" data-file="0" data-async="false" data-locate="head" data-defer="false" style="display:none">' . htmlspecialchars( $js, ENT_QUOTES ) . '</div>' . "\n";
+					$jsHead[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="0" data-async="false" data-locate="head" data-defer="false" style="display:none">' . htmlspecialchars( $js, ENT_QUOTES ) . '</div>' . "\n";
 				} elseif ( $this->is_inline_delay_on && $this->is_inline_delay( $js ) ) {
 					$jsHead[] = '<script type="module">' . $js . '</script>';
 				} else {
@@ -963,7 +955,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 
 			foreach ( $this->jscode_inline_footer as $js ) {
 				if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js ) ) {
-					$jsFooter[] = '<div class="breeze-scripts-load" data-file="0" data-async="false" data-locate="footer" data-defer="false" style="display:none">' . htmlspecialchars( $js, ENT_QUOTES ) . '</div>' . "\n";
+					$jsFooter[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="0" data-async="false" data-locate="footer" data-defer="false" style="display:none">' . htmlspecialchars( $js, ENT_QUOTES ) . '</div>' . "\n";
 				} elseif ( $this->is_inline_delay_on && $this->is_inline_delay( $js ) ) {
 					$jsFooter[] = '<script type="module">' . $js . '</script>';
 				} else {
@@ -980,7 +972,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 		if ( $this->group_js == true ) {
 			$replaceTag = array( '</body>', 'before' );
 			if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $this->url ) ) {
-				$bodyreplacementpayload = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="footer" data-defer="true"  style="display:none">' . $this->url . '</div>' . "\n";
+				$bodyreplacementpayload = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="footer" data-defer="true"  style="display:none">' . $this->url . '</div>' . "\n";
 			} elseif ( $this->is_inline_delay_on && $this->is_inline_delay( $this->url ) ) { // Might add specific changes later.
 				$bodyreplacementpayload = '<script type="text/javascript" defer src="' . $this->url . '"></script>';
 			} else {
@@ -1014,12 +1006,12 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 							$js_url .= '?' . $js_script['version'];
 						}
 						if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_url ) ) {
-							$js_head_defer[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="head" data-defer="true" style="display:none">' . $js_url . '</div>' . "\n";
+							$js_head_defer[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="head" data-defer="true" style="display:none">' . $js_url . '</div>' . "\n";
 						} else {
 							$js_head_defer[] = "<script type='application/javascript' {$defer}src='{$js_url}'></script>\n";
 						}
 					} elseif ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_script ) ) {
-                        $js_head_defer[] = '<div class="breeze-scripts-load" data-file="0" data-async="false" data-locate="head" data-defer="true" style="display:none">' . htmlspecialchars( $js_script, ENT_QUOTES ) . '</div>' . "\n";
+                        $js_head_defer[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="0" data-async="false" data-locate="head" data-defer="true" style="display:none">' . htmlspecialchars( $js_script, ENT_QUOTES ) . '</div>' . "\n";
 					} else {
 						$js_head_defer[] = "<script type='module'>{$js_script}</script>\n";
 					}
@@ -1045,12 +1037,12 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 						}
 
 						if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_url ) ) {
-							$js_footer_defer[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="footer" data-defer="true" style="display:none">' . $js_url . '</div>' . "\n";
+							$js_footer_defer[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="footer" data-defer="true" style="display:none">' . $js_url . '</div>' . "\n";
 						} else {
 							$js_footer_defer[] = "<script type='application/javascript' {$defer}src='{$js_url}'></script>\n";
 						}
 					} elseif ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_script ) ) {
-                        $js_footer_defer[] = '<div class="breeze-scripts-load" data-file="0" data-async="false" data-locate="footer" data-defer="true" style="display:none">' . htmlspecialchars( $js_script, ENT_QUOTES ) . '</div>' . "\n";
+                        $js_footer_defer[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="0" data-async="false" data-locate="footer" data-defer="true" style="display:none">' . htmlspecialchars( $js_script, ENT_QUOTES ) . '</div>' . "\n";
 					} else {
 						$js_footer_defer[] = "<script type='module'>{$js_script}</script>\n";
 					}
@@ -1086,7 +1078,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 						} else {
 							$defer = 'true';
 						}
-						$headScript[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="head" data-defer="' . $defer . '" style="display:none">' . $url . '</div>' . "\n";
+						$headScript[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="head" data-defer="' . $defer . '" style="display:none">' . $url . '</div>' . "\n";
 					} else {
 						$headScript[] = '<script type="text/javascript" ' . $defer . 'src="' . $url . '"></script>';
 					}
@@ -1123,7 +1115,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 						} else {
 							$defer = 'true';
 						}
-						$footerScript[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="footer" data-defer="' . $defer . '" style="display:none">' . $url . '</div>' . "\n";
+						$footerScript[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="footer" data-defer="' . $defer . '" style="display:none">' . $url . '</div>' . "\n";
 					} else {
 						$footerScript[] = '<script type="text/javascript" ' . $defer . 'src="' . $url . '"></script>';
 					}
@@ -1151,7 +1143,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 
 				foreach ( $this->do_defer_action['head'] as $js_url => $js_path ) {
 					if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_url ) ) {
-						$js_head[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
+						$js_head[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
 					} else {
 						$js_head[] = "<script type='application/javascript' {$defer}src='{$js_url}'></script>\n";
 					}
@@ -1174,7 +1166,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 
 				foreach ( $this->do_defer_action['footer'] as $js_url => $js_path ) {
 					if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_url ) ) {
-						$js_footer[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
+						$js_footer[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
 					} else {
 						$js_footer[] = "<script type='application/javascript' {$defer}src='{$js_url}'></script>\n";
 					}
@@ -1216,6 +1208,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 		// Return the modified HTML
 		// return $this->content;
 	}
+	// phpcs:enable
 
 	// Checks against the white- and blacklists
 	private function ismergeable( $tag ) {
@@ -1513,5 +1506,20 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 		}
 
 		return $return_scripts;
+	}
+
+	/**
+	 * Minify JavaScript text without reading local files.
+	 *
+	 * @param string $js JavaScript text.
+	 * @return string
+	 */
+	private function minify_js_string( $js ) {
+		require_once __DIR__ . '/class-breeze-safe-js-minifier.php';
+
+		$minifier = new Breeze_Safe_JS_Minifier();
+		$minifier->add( $js );
+
+		return $minifier->minify();
 	}
 }

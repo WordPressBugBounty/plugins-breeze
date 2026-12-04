@@ -50,6 +50,8 @@ class Breeze_PurgeCache {
 		add_action( 'edited_term', array( $this, 'purge_term_on_update' ), 9, 3 );
 		add_action( 'wp_trash_post', array( $this, 'purge_post_on_update' ), 10, 1 );
 		add_action( 'wp_trash_post', array( $this, 'purge_post_on_trash' ), 9, 1 );
+		add_action( 'post_updated', array( $this, 'purge_all_when_post_hidden' ), 10, 3 );
+		add_action( 'before_delete_post', array( $this, 'purge_all_when_post_hidden' ), 10, 2 );
 		add_action( 'comment_post', array( $this, 'purge_post_on_new_comment' ), 10, 3 );
 		add_action( 'wp_set_comment_status', array( $this, 'purge_post_on_comment_status_change' ), 10, 2 );
 		add_action( 'spammed_comment', array( $this, 'purge_post_on_comment_status_change' ), 10, 2 );
@@ -455,6 +457,21 @@ class Breeze_PurgeCache {
 			// Purge CF cache.
 			Breeze_CloudFlare_Helper::purge_cloudflare_cache_urls( $list_of_urls );
 		}
+	}
+
+	/**
+	 * Purge all cached pages when a public post gets a password change or leaves public view.
+	 * Its content is also cached under URLs the per-post purge misses, such as /2/ and /embed/.
+	 * Permanent delete fires before_delete_post without $post_before.
+	 */
+	public function purge_all_when_post_hidden( $post_id, $post, $post_before = null ) {
+		if ( ! is_post_publicly_viewable( $post_before ?? $post ) || ( $post_before && is_post_publicly_viewable( $post ) && $post->post_password === $post_before->post_password ) ) {
+			return;
+		}
+
+		self::breeze_cache_flush( false, false, true );
+		( new Breeze_PurgeVarnish() )->purge_cache( trailingslashit( breeze_i18n_home_url() ) . '?breeze' );
+		Breeze_CloudFlare_Helper::reset_all_cache();
 	}
 
 	public static function collect_urls_for_cache_purge( $post_id ): array {

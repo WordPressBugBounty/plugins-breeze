@@ -745,7 +745,8 @@ class Breeze_Doublecheck {
 
 		// Use minifier only when dependency is available in current runtime.
 		if ( class_exists( 'MatthiasMullie\Minify\CSS' ) ) {
-			$minifier = new MatthiasMullie\Minify\CSS();
+			require_once dirname( __DIR__ ) . '/minification/class-breeze-safe-css-minifier.php';
+			$minifier = new Breeze_Safe_CSS_Minifier();
 			$minifier->add( $style );
 
 			$style = $minifier->minify();
@@ -1761,7 +1762,8 @@ class Breeze_Doublecheck {
 
 		// Respect filter so third-party integrations can disable JS minification.
 		if ( apply_filters( 'breeze_js_do_minify', true ) ) {
-			$minifier = new Minify\JS();
+			require_once dirname( __DIR__ ) . '/minification/class-breeze-safe-js-minifier.php';
+			$minifier = new Breeze_Safe_JS_Minifier();
 			$minifier->add( $script );
 
 			return $minifier->minify();

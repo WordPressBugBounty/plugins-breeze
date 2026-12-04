@@ -219,6 +219,9 @@ class Breeze_Js_Deferred_Loading extends Breeze_MinificationBase {
 
 		$this->delay_javascript   = $options['delay_javascript'];
 		$this->is_inline_delay_on = $options['is_inline_delay_on'];
+		if ( true === $this->delay_javascript ) {
+			$this->content = preg_replace( '/breeze-scripts-load(?=[^<>]*+>)/i', 'breeze-scripts-load-blocked', $this->content );
+		}
 
 
 		// Read the list of scripts that need defer tag.
@@ -606,6 +609,7 @@ class Breeze_Js_Deferred_Loading extends Breeze_MinificationBase {
 		return true;
 	}
 
+	// phpcs:disable WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Writes the deferred JS tags into the finished page HTML from the output buffer, where wp_enqueue_script() no longer applies.
 	/**
 	 * Needed function to match Breeze_MinificationBase class pattern
 	 *
@@ -794,13 +798,13 @@ class Breeze_Js_Deferred_Loading extends Breeze_MinificationBase {
 						$js_path = str_replace( 'INLINE;', '', $js_path );
 
 						if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_url ) ) {
-							$js_head[] = '<div class="breeze-scripts-load" data-file="0" data-async="false" data-locate="head" data-defer="' . $delay_defer . '" style="display:none">' . htmlspecialchars( $js_path, ENT_QUOTES ) . '</div>' . "\n";
+							$js_head[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="0" data-async="false" data-locate="head" data-defer="' . $delay_defer . '" style="display:none">' . htmlspecialchars( $js_path, ENT_QUOTES ) . '</div>' . "\n";
 						} else {
 							$js_head[] = "<script type='application/javascript' {$defer}>{$js_path}</script>\n";
 						}
 					} else {
 						if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_url ) ) {
-							$js_head[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="head" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
+							$js_head[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="head" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
 						} else {
 							$js_head[] = "<script type='application/javascript' {$defer}src='{$js_url}'></script>\n";
 						}
@@ -855,14 +859,14 @@ class Breeze_Js_Deferred_Loading extends Breeze_MinificationBase {
 					if ( false !== strpos( $js_path, 'INLINE;' ) ) {
 						$js_path = str_replace( 'INLINE;', '', $js_path );
 						if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_path ) ) {
-							$js_footer[] = '<div class="breeze-scripts-load" data-file="0" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . htmlspecialchars( $js_path, ENT_QUOTES ) . '</div>' . "\n";
+							$js_footer[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="0" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . htmlspecialchars( $js_path, ENT_QUOTES ) . '</div>' . "\n";
 						} else {
 							$js_footer[] = "<script type='application/javascript' {$defer}>{$js_path}</script>\n";
 						}
 
 					} else {
 						if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_url ) ) {
-							$js_footer[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
+							$js_footer[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
 						} else {
 							$js_footer[] = "<script type='application/javascript' {$defer}src='{$js_url}'></script>\n";
 						}
@@ -889,7 +893,7 @@ class Breeze_Js_Deferred_Loading extends Breeze_MinificationBase {
 
 					foreach ( $this->do_defer_action['head'] as $js_url => $js_path ) {
 						if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_url ) ) {
-							$js_head[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
+							$js_head[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
 						} else {
 							$js_head[] = "<script type='application/javascript' {$defer}src='{$js_url}'></script>\n";
 						}
@@ -912,7 +916,7 @@ class Breeze_Js_Deferred_Loading extends Breeze_MinificationBase {
 
 					foreach ( $this->do_defer_action['footer'] as $js_url => $js_path ) {
 						if ( true === $this->delay_javascript && false === $this->ignore_from_delay( $js_url ) ) {
-							$js_footer[] = '<div class="breeze-scripts-load" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
+							$js_footer[] = '<div class="breeze-scripts-load" data-breeze-token="' . breeze_delay_js_token() . '" data-file="1" data-async="false" data-locate="footer" data-defer="' . $delay_defer . '" style="display:none">' . $js_url . '</div>' . "\n";
 						} else {
 							$js_footer[] = "<script type='application/javascript' {$defer}src='{$js_url}'></script>\n";
 						}
@@ -948,6 +952,7 @@ class Breeze_Js_Deferred_Loading extends Breeze_MinificationBase {
 
 		return $this->content;
 	}
+	// phpcs:enable
 
 	// Checks against the white- and blacklists
 	private function is_merge_valid( $tag ) {
@@ -1134,7 +1139,7 @@ class Breeze_Js_Deferred_Loading extends Breeze_MinificationBase {
 				$url = rtrim( $cdn_url, '/' ) . $url;
 			} else {
 				// get WordPress base URL
-				$WPSiteBreakdown = parse_url( breeze_WP_SITE_URL );
+				$WPSiteBreakdown = wp_parse_url( breeze_WP_SITE_URL );
 				$WPBaseUrl       = $WPSiteBreakdown['scheme'] . '://' . $WPSiteBreakdown['host'];
 				if ( ! empty( $WPSiteBreakdown['port'] ) ) {
 					$WPBaseUrl .= ':' . $WPSiteBreakdown['port'];

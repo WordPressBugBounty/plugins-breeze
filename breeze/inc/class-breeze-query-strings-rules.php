@@ -375,6 +375,51 @@ class Breeze_Query_Strings_Rules {
 		return $breeze_query_output;
 	}
 
+	/**
+	 * Check whether the page address matches what WordPress is showing.
+	 *
+	 * When they do not match, this page is not saved in the cache.
+	 *
+	 * @param string $query_string The part of the address after the question mark.
+	 *
+	 * @return bool True when this page should not be cached.
+	 */
+	public function raw_query_conflicts_with_request( $query_string = '' ) {
+		if ( '' === (string) $query_string ) {
+			$parts        = explode( '?', (string) ( $_SERVER['REQUEST_URI'] ?? '' ), 2 );
+			$query_string = isset( $parts[1] ) ? explode( '#', $parts[1], 2 )[0] : '';
+		}
+
+		if ( '' === $query_string ) {
+			return false;
+		}
+
+		$pairs = explode( '&', $query_string );
+
+		// Stop when the address has more parts than PHP will keep.
+		$limit = (int) ini_get( 'max_input_vars' );
+		if ( $limit > 0 && count( $pairs ) > $limit ) {
+			return true;
+		}
+
+		// Compare the simple names in the address with the ones WordPress kept.
+		// Names that use square brackets are left for PHP to handle.
+		$splitter_plain = 0;
+		foreach ( $pairs as $pair ) {
+			$name = explode( '=', $pair, 2 )[0];
+			if ( '' !== $name && false === strpos( $name, '[' ) ) {
+				++$splitter_plain;
+			}
+		}
+
+		$get_plain = 0;
+		foreach ( (array) $_GET as $value ) {
+			$get_plain += is_array( $value ) ? 0 : 1;
+		}
+
+		return $splitter_plain !== $get_plain;
+	}
+
 	public function check_query_var_group( $current_url = '' ) {
 
 		if ( empty( trim( $current_url ) ) ) {

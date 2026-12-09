@@ -1,5 +1,10 @@
 == Changelog ==
 
+= 2.6.7 =
+
+* Security: Improved validation of requests before pages are cached.
+* Fix: One very large inline style no longer makes the page return an error. The rest of the page is still minified.
+
 = 2.6.6 =
 
 * Security: Delayed JavaScript only runs the scripts Breeze itself delayed.

@@ -159,8 +159,12 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 		// hide comments
 		$this->content = $this->hide_comments( $this->content );
 		// Get <style> and <link>
-		if ( preg_match_all( '#(<style[^>]*>.*</style>)|(<link[^>]*stylesheet[^>]*>)#Usmi', $this->content, $matches ) ) {
+		if ( preg_match_all( '#(<style[^>]*>(?:[^<]++|<(?!/style>))*+</style>)|(<link[^>]*stylesheet[^>]*>)#Usmi', $this->content, $matches ) ) {
 			foreach ( $matches[0] as $tag ) {
+				// Skip a style block that is too large to handle here.
+				if ( strlen( $tag ) >= (int) ini_get( 'pcre.backtrack_limit' ) ) {
+					continue;
+				}
 				if ( $this->isremovable( $tag, $this->cssremovables ) ) {
 					$this->content = str_replace( $tag, '', $this->content );
 				} elseif ( $this->ismovable( $tag ) ) {

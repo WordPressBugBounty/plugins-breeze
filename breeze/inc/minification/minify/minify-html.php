@@ -41,7 +41,12 @@ class Minify_HTML {
 	 */
 	public static function minify( $html, $options = array() ) {
 		$min = new Minify_HTML( $html, $options );
-		return $min->process();
+		try {
+			return $min->process();
+		} catch ( TypeError $e ) {
+			// If shrinking the page fails, show the original page.
+			return $html;
+		}
 	}
 
 
@@ -95,6 +100,16 @@ class Minify_HTML {
 
 		$this->_replacementHash = $this->generate_replacement_hash();
 		$this->_placeholders    = array();
+
+		// Set aside pieces that are too large, so the rest of the page can still be made smaller.
+		$limit       = (int) ini_get( 'pcre.backtrack_limit' );
+		$this->_html = preg_replace_callback(
+			'/<(script|style|pre|textarea)\\b[^>]*+>(?:[^<]++|<(?!\\/\\1>))*+<\\/\\1>|<!--(?:[^-]++|-(?!->))*+-->/i',
+			function ( $m ) use ( $limit ) {
+				return strlen( $m[0] ) < $limit ? $m[0] : $this->_reservePlace( $m[0] );
+			},
+			$this->_html
+		) ?? $this->_html;
 
 		// replace SCRIPTs (and minify) with placeholders
 		$this->_html = preg_replace_callback(

@@ -702,6 +702,16 @@ final class Execute_Cache {
 			return;
 		}
 
+		// Skip the cache when the page address does not match what WordPress is showing.
+		if ( Breeze_Query_Strings_Rules::get_instance()->raw_query_conflicts_with_request() ) {
+			if ( ! headers_sent() ) {
+				header( 'Cache-Control: no-cache' );
+			}
+			$GLOBALS['breeze_bypass_cache'] = true; // Do not minify this page.
+
+			return;
+		}
+
 		// Canonicalise the request by removing permanently-ignored tracking query
 		// vars (utm_*, fbclid, gclid, pp, ...) before WordPress renders. This makes a
 		// URL such as "?pp=1" produce the clean page, so it both warms and is served

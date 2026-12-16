@@ -1,5 +1,12 @@
 == Changelog ==
 
+= 2.6.8 =
+
+* Security: Additional security checks for cached content.
+* Fix: Approving, trashing, or marking a comment as spam no longer looks through every post each time.
+* Fix: Comment actions no longer add extra lines to the error log, and a deleted comment no longer causes a warning.
+* Fix: Skipping a very large inline style no longer changes the order of the other styles.
+
 = 2.6.7 =
 
 * Security: Improved validation of requests before pages are cached.

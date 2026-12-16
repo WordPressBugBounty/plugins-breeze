@@ -1024,6 +1024,8 @@ INLINEJS;
 				}
 
 				self::store_installed_version_if_missing( (int) $blog->blog_id );
+				// Posts may have changed while Breeze was inactive.
+				delete_blog_option( (int) $blog->blog_id, 'breeze_latest_comments_posts' );
 			}
 
 			if ( $network_wide ) {
@@ -1101,6 +1103,8 @@ INLINEJS;
 			}
 
 			self::store_installed_version_if_missing();
+			// Posts may have changed while Breeze was inactive.
+			delete_option( 'breeze_latest_comments_posts' );
 		}
 
 		// add header to htaccess if setting is enabled or by default if first installed
@@ -1247,6 +1251,7 @@ INLINEJS;
 					delete_option( 'breeze_version_upgraded_from' );
 					delete_option( 'breeze_cf_microservice_url' );
 					delete_option( 'breeze_cf_platform' );
+					delete_option( 'breeze_latest_comments_posts' );
 					restore_current_blog();
 				}
 			} else {
@@ -1272,6 +1277,7 @@ INLINEJS;
 				delete_option( 'breeze_cf_microservice_url' );
 				delete_option( 'breeze_cf_platform' );
 				delete_option( 'breeze_review_notice_done' );
+				delete_option( 'breeze_latest_comments_posts' );
 
 				// Delete transients.
 				delete_transient( 'breeze_custom_varnish_server_active' );

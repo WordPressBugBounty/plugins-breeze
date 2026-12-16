@@ -39,6 +39,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 	private $do_process            = false;
 	private $dontmove              = false;
 	private $inline_counter        = 0;
+	private $large_style_marker    = '';
 	/**
 	 * We need to keep track of filenames to make sure
 	 * every filename is unique otherwise if the same
@@ -161,9 +162,12 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 		// Get <style> and <link>
 		if ( preg_match_all( '#(<style[^>]*>(?:[^<]++|<(?!/style>))*+</style>)|(<link[^>]*stylesheet[^>]*>)#Usmi', $this->content, $matches ) ) {
 			foreach ( $matches[0] as $tag ) {
-				// Skip a style block that is too large to handle here.
+				// Stop at a style block that is too large to handle here. Styles after it
+				// stay in place, so the cascade order around it does not change.
 				if ( strlen( $tag ) >= (int) ini_get( 'pcre.backtrack_limit' ) ) {
-					continue;
+					$this->large_style_marker = '%%BREEZE_LARGE_STYLE' . breeze_HASH . '%%';
+					$this->content            = str_replace( $tag, $this->large_style_marker . $tag, $this->content );
+					break;
 				}
 				if ( $this->isremovable( $tag, $this->cssremovables ) ) {
 					$this->content = str_replace( $tag, '', $this->content );
@@ -784,6 +788,14 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 		// Inject the new stylesheets
 		$replaceTag = array( '</head', 'before' );
 		$replaceTag = apply_filters( 'breeze_filter_css_replacetag', $replaceTag );
+		// The collected styles came before the large style block, so they must load before it.
+		if ( '' !== $this->large_style_marker ) {
+			$marker_pos  = strpos( $this->content, $this->large_style_marker );
+			$replace_pos = strpos( $this->content, $replaceTag[0] );
+			if ( false !== $marker_pos && ( false === $replace_pos || $marker_pos < $replace_pos ) ) {
+				$replaceTag = array( $this->large_style_marker, 'before' );
+			}
+		}
 		if ( $this->group_css == true ) {
 			if ( $this->inline == true ) {
 				foreach ( $this->csscode as $media => $code ) {
@@ -908,6 +920,10 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 				$this->inject_in_html( $noScriptCssBlock, $replaceTag );
 				$this->inject_in_html( $deferredCssBlock, array( '</body>', 'before' ) );
 			}
+		}
+
+		if ( '' !== $this->large_style_marker ) {
+			$this->content = str_replace( $this->large_style_marker, '', $this->content );
 		}
 
 		if ( true === $this->do_process ) {

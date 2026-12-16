@@ -4,7 +4,7 @@ Tags: cache,caching, performance, wp-cache, cdn
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.6.7
+Stable tag: 2.6.8
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -157,6 +157,13 @@ Yes. The process of setting up CloudFlare with Breeze is easy. Check out the fol
 Using Gzip, Breeze compresses the request files, further reducing the size of the download files and speeding up the user experience.
 
 == Changelog ==
+
+= 2.6.8 =
+
+* Security: Additional security checks for cached content.
+* Fix: Approving, trashing, or marking a comment as spam no longer looks through every post each time.
+* Fix: Comment actions no longer add extra lines to the error log, and a deleted comment no longer causes a warning.
+* Fix: Skipping a very large inline style no longer changes the order of the other styles.
 
 = 2.6.7 =
 

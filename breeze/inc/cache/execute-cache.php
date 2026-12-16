@@ -2022,14 +2022,7 @@ final class Page_Cache_Handler {
 				);
 			}
 
-			$pattern = '/<a\s+(.*?)>/si';
-			$buffer  = (string) \preg_replace_callback(
-				$pattern,
-				static function ( $matches ) {
-					return breeze_cc_process_match( $matches );
-				},
-				$buffer
-			);
+			$buffer = breeze_cc_process_match( $buffer );
 
 			$buffer = (string) \mb_decode_numericentity( $buffer, array( 0x80, 0x10FFFF, 0, ~0 ), 'UTF-8' );
 		}
@@ -2371,17 +2364,21 @@ final class Page_Cache_Handler {
 }
 
 /**
- * Preg replace callback function for anchor handling.
+ * Adds noopener noreferrer to external links that open in a new tab.
  *
  * This is the namespaced equivalent of the legacy `breeze_cc_process_match()`
- * function and is kept as a function (not a method) so it can be used as a
- * simple callback in `preg_replace_callback`.
+ * function.
  *
- * @param array<int,string> $match Regex match data.
+ * @param string $buffer Page HTML.
  *
  * @return string
  */
-function breeze_cc_process_match( array $match ): string {
+function breeze_cc_process_match( string $buffer ): string {
+	// Before WordPress 6.3 the tag processor throws on cut-off tags.
+	if ( version_compare( $GLOBALS['wp_version'], '6.3', '<' ) ) {
+		return $buffer;
+	}
+
 	// Get the home URL.
 	$home_url = isset( $GLOBALS['breeze_config']['homepage'] ) ? (string) $GLOBALS['breeze_config']['homepage'] : '';
 	$home_url = ltrim( $home_url, 'https:' );
@@ -2389,44 +2386,50 @@ function breeze_cc_process_match( array $match ): string {
 	// Set the rel attribute values.
 	$replacement_rel_arr = array( 'noopener', 'noreferrer' );
 
-	// Extract the href and target attributes.
-	$href_attr   = '';
-	$target_attr = '';
-	\preg_match( '/href=(\'|")(.*?)\\1/si', $match[1], $href_match );
-	\preg_match( '/target=(\'|")(.*?)\\1/si', $match[1], $target_match );
+	// Tags are read the way browsers read them, and comments, scripts, other tags and raw text are skipped whole,
+	// so only real <a> tags reach the tag processor. Running the tag processor over the whole page is too slow.
+	$end     = '(?=[\t\n\f\r />])';
+	$attrs   = '(?:[\t\n\f\r /]++|[^\t\n\f\r />][^\t\n\f\r />=]*+(?:[\t\n\f\r ]*+=[\t\n\f\r ]*+(?:"[^"]*+"|\'[^\']*+\'|[^\t\n\f\r >"\'][^\t\n\f\r >]*+|(?=>))|(?![\t\n\f\r ]*+=)))*+>';
+	$pattern = '~(?:<!--(?:-?>|(?:[^-]++|-(?!-!?>))*+(?:--!?>)?)'
+		. '|<script' . $end . $attrs . '(?:[^<]++|<(?!/script' . $end . '|!--)|<!(?=--)(?:[^<-]++|-(?!->)|<(?!/?script' . $end . ')|<script' . $end . '(?:[^<-]++|-(?!->)|<(?!/script' . $end . '))*+(?:</script' . $end . ')?)*+(?:-->)?)*+'
+		. '|<(style|textarea|title|xmp|iframe|noembed|noframes)' . $end . $attrs . '(?:[^<]++|<(?!/\1' . $end . '))*+'
+		. '|(?!<a' . $end . ')</?[a-z][^\t\n\f\r />]*+' . $attrs
+		. '|<(?:[!?]|/(?![a-z]))[^>]*+>)(*SKIP)(*FAIL)'
+		. '|<a' . $end . $attrs
+		. '|<[a-z!?/].*(*SKIP)(*FAIL)~is';
 
-	if ( $href_match ) {
-		$href_attr = $href_match[2];
-	}
-	if ( $target_match ) {
-		$target_attr = $target_match[2];
-	}
+	return \preg_replace_callback(
+		$pattern,
+		static function ( array $match ) use ( $home_url, $replacement_rel_arr ): string {
+			// The target can only be _blank if the tag has "_blank" or a character reference in it.
+			if ( false === strpos( $match[0], '_blank' ) && false === strpos( $match[0], '&' ) ) {
+				return $match[0];
+			}
 
-	// Check if this is an external link.
-	if (
-		! empty( $href_attr ) &&
-		\filter_var( $href_attr, FILTER_VALIDATE_URL ) &&
-		false === strpos( $href_attr, $home_url ) &&
-		false !== strpos( (string) $target_attr, '_blank' )
-	) {
-		// Extract the rel attribute, if present.
-		$rel_attr = '';
-		\preg_match( '/rel=(\'|")(.*?)\\1/si', $match[1], $rel_match );
-		if ( $rel_match ) {
-			$rel_attr = $rel_match[2];
-		}
+			// Older WordPress versions only match uppercase <A> tags when queried as 'A'.
+			$processor = new \WP_HTML_Tag_Processor( $match[0] );
+			while ( $processor->next_tag( 'A' ) ) {
+				// Extract the href and target attributes.
+				$href_attr   = (string) $processor->get_attribute( 'href' );
+				$target_attr = (string) $processor->get_attribute( 'target' );
 
-		// Set or modify the rel attribute as necessary.
-		if ( '' === $rel_attr ) {
-			return '<a ' . $match[1] . ' rel="noopener noreferrer">';
-		}
+				// Check if this is an external link. FILTER_VALIDATE_URL rejects non-ASCII characters, which links may contain.
+				if (
+					! empty( $href_attr ) &&
+					\filter_var( \preg_replace( '/[^\x00-\x7F]/', 'x', $href_attr ), FILTER_VALIDATE_URL ) &&
+					false === strpos( $href_attr, $home_url ) &&
+					false !== strpos( $target_attr, '_blank' )
+				) {
+					// Set or modify the rel attribute as necessary.
+					$existing_rels = explode( ' ', (string) $processor->get_attribute( 'rel' ) );
+					$existing_rels = array_filter( array_unique( array_merge( $replacement_rel_arr, $existing_rels ) ) );
 
-		$existing_rels = explode( ' ', $rel_attr );
-		$existing_rels = array_unique( array_merge( $replacement_rel_arr, $existing_rels ) );
+					$processor->set_attribute( 'rel', implode( ' ', $existing_rels ) );
+				}
+			}
 
-		return '<a ' . str_replace( $rel_attr, implode( ' ', $existing_rels ), $match[1] ) . '>';
-	}
-
-	// If this is not an external link, just return the matched string.
-	return '<a ' . $match[1] . '>';
+			return $processor->get_updated_html();
+		},
+		$buffer
+	) ?? $buffer;
 }

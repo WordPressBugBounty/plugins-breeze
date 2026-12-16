@@ -87,13 +87,20 @@ class Breeze_PurgeCache {
 			WHERE post_content LIKE '%<!-- wp:latest-comments %>'
 			AND post_status = 'publish'";
 
-		$results = $wpdb->get_results( $query ); // phpcs:ignore
+		// The scan reads every post, so its result is kept until a page with the block changes.
+		$results = get_option( 'breeze_latest_comments_posts' );
+		if ( ! is_array( $results ) ) {
+			$results = array_map( 'intval', $wpdb->get_col( $query ) ); // phpcs:ignore
+			// A failed scan must not be saved as "no pages".
+			if ( '' === $wpdb->last_error ) {
+				update_option( 'breeze_latest_comments_posts', $results, false );
+			}
+		}
 
 		$pages_list = array();
 
 		if ( $results ) {
-			foreach ( $results as $result ) {
-				$page_id       = $result->ID;
+			foreach ( $results as $page_id ) {
 				$get_permalink = get_permalink( $page_id );
 				if ( false !== $get_permalink && ! in_array( $page_id, $this->cleared_extra_items, true ) ) {
 					$pages_list[]                = $get_permalink;
@@ -114,6 +121,21 @@ class Breeze_PurgeCache {
 				$item_url = untrailingslashit( $url_path ) . '/?breeze';
 				$varnish->purge_cache( $item_url );
 			}
+		}
+	}
+
+	/**
+	 * Drops the saved latest comments pages when a post that has, or had, the block changes.
+	 *
+	 * @param int          $post_id Post ID.
+	 * @param WP_Post|null $post    Post object.
+	 *
+	 * @return void
+	 */
+	public static function reset_latest_comments_pages( $post_id, $post = null ) {
+		$ids = get_option( 'breeze_latest_comments_posts' );
+		if ( is_array( $ids ) && ! wp_is_post_revision( $post_id ) && ( in_array( (int) $post_id, $ids, true ) || ( $post instanceof WP_Post && false !== strpos( $post->post_content, '<!-- wp:latest-comments ' ) ) ) ) {
+			delete_option( 'breeze_latest_comments_posts' );
 		}
 	}
 
@@ -1018,15 +1040,20 @@ class Breeze_PurgeCache {
 		if ( true === self::is_pro_plugin_ob_cache_enabled() ) {
 			return;
 		}
-		error_log( '$comment_id: ' . var_export( $comment_id, true ) );
 		wp_cache_delete( $comment_id, 'comment' );
 		wp_cache_delete( 'comment_query_1_' . get_the_ID(), 'comment' );
 		wp_cache_delete( 'get_comments_by_post_id_' . get_the_ID(), 'comment' );
 		//Clear all comments count cache, as it has changed
 		wp_cache_delete( 'comments-per-page', 'counts' );
 
-		// Clear the cache for the post the comment belongs to
-		$post_id = get_comment( $comment_id )->comment_post_ID;
+		// The comment may already have been deleted by another plugin.
+		$comment = get_comment( $comment_id );
+		if ( empty( $comment ) ) {
+			return;
+		}
+
+		// Clear the cache for the post the comment belongs to.
+		$post_id = $comment->comment_post_ID;
 		wp_cache_delete( $post_id, 'posts' );
 		wp_cache_delete( $post_id, 'post_meta' ); // If needed
 	}
@@ -1057,6 +1084,10 @@ class Breeze_PurgeCache {
 // Outside the breeze-active guard: queued purges must still run when only the Varnish
 // auto-purge option is enabled, otherwise the queued batch would be dropped silently.
 add_action( 'breeze_purge_varnish_urls', array( 'Breeze_PurgeCache', 'purge_varnish_urls' ), 10, 1 );
+
+// Also outside the guard, so the saved pages are reset while page cache is off too.
+add_action( 'save_post', array( 'Breeze_PurgeCache', 'reset_latest_comments_pages' ), 10, 2 );
+add_action( 'deleted_post', array( 'Breeze_PurgeCache', 'reset_latest_comments_pages' ), 10, 2 );
 
 $breeze_basic_settings = Breeze_Options_Reader::get_option_value( 'breeze-active' );
 

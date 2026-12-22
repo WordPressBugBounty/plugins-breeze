@@ -628,6 +628,25 @@ abstract class Breeze_MinificationBase {
 		return $filename;
 	}
 
+	/**
+	 * Name of a minified bundle, built from its content alone.
+	 *
+	 * Pages that load the same CSS/JS get the same file name, so the browser
+	 * downloads it once and reuses it on every other page.
+	 *
+	 * @param string $type    'css' or 'js'.
+	 * @param string $content Bundle content the name is fingerprinted from.
+	 * @param string $source  Original file name for per-file bundles, empty for grouped bundles.
+	 *
+	 * @return string
+	 */
+	protected function bundle_file_name( string $type, string $content, string $source = '' ): string {
+		$name     = ( '' !== $source ? $source : 'group' ) . '-' . Breeze_MinificationCache::content_hash( $content );
+		$filtered = apply_filters( 'breeze_minify_bundle_name', $name, $type, $source );
+
+		return ( is_string( $filtered ) && '' !== $filtered ) ? $filtered : $name;
+	}
+
     /**
      * Sanitize filename to handle non-ASCII characters properly
      *

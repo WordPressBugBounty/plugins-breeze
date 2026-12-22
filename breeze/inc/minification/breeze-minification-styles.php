@@ -684,7 +684,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 			// new file rather than replacing the one that HTML still held in the
 			// page/Varnish/CDN cache is requesting, and a hit is byte-identical
 			// so there is nothing to rewrite.
-			$file_name = $this->create_cache_file_name() . '-' . Breeze_MinificationCache::content_hash( $whole_css_file );
+			$file_name = $this->bundle_file_name( 'css', $whole_css_file );
 
 			$cache = new Breeze_MinificationCache( $file_name, 'css' );
 			if ( ! $cache->has_usable_copy() ) {
@@ -699,7 +699,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 				if ( $mark_used ) {
 					$this->mark_bundle_used( $cache_directory . $cache->get_file_name() );
 				}
-				$this->url['all']                               = $cache_file_url . '?ver=' . time();
+				$this->url['all'] = $cache_file_url;
 			} else {
 				// The bundle could not be produced for THIS request (usually
 				// another process holds the minification lock). Serve the
@@ -720,8 +720,7 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 				// The swap declaration is part of what gets written, so apply it
 				// before fingerprinting to keep the name and the bytes in step.
 				$css         = $this->append_font_swap( $hash_parts[0] );  // e.g., "style"
-				$file_name   = $this->create_cache_file_name( '', 0, 50 ) . '-' . $key_parts[0]
-					. '-' . Breeze_MinificationCache::content_hash( $css );   // e.g., "photo.css"
+				$file_name   = $this->bundle_file_name( 'css', $css, $key_parts[0] );
 
 				$cache = new Breeze_MinificationCache( $file_name, 'css' );
 				if ( ! $cache->has_usable_copy() ) {
@@ -729,15 +728,13 @@ class Breeze_MinificationStyles extends Breeze_MinificationBase {
 				}
 				$cache_directory                                = $cache->get_cache_dir();
 
-				$url_suffix = '?ver=' . time();
-
 				if ( ! file_exists( $cache_directory . $cache->get_file_name() ) ) {
 					$url_exists = false;
 				} else {
 					if ( $mark_used ) {
 						$this->mark_bundle_used( $cache_directory . $cache->get_file_name() );
 					}
-					$this->url_group_arr[] = $media . '_breezemedia_' . $file_name . '_breezekey_' . breeze_CACHE_URL . breeze_effective_user_type() . $cache->getname() . $url_suffix;
+					$this->url_group_arr[] = $media . '_breezemedia_' . $file_name . '_breezekey_' . breeze_CACHE_URL . breeze_effective_user_type() . $cache->getname();
 				}
 			}
 			if ( false === $url_exists ) {

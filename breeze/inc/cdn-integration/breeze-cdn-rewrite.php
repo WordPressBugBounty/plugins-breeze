@@ -82,12 +82,13 @@ class Breeze_CDN_Rewrite {
 		}
 
 		// regex rule end
-		$regex_rule .= '/(?:((?:' . $dirs . ')[^\"\')]+)|([^/\"\']+\.[^/\"\')]+))(?=[\"\')])#';
+		$regex_rule .= '/(?:((?:' . $dirs . ')[^\"\')]+)|(?>[^/\"\')]+\.[^/\"\')]+))(?=[\"\')])#';
 
 		// call the cdn rewriter callback
 		$new_content = preg_replace_callback( $regex_rule, array( &$this, 'replace_cdn_url' ), $content );
 
-		return $new_content;
+		// Keep the original content if the rewrite fails.
+		return null === $new_content ? $content : $new_content;
 	}
 
 	/**
@@ -126,7 +127,20 @@ class Breeze_CDN_Rewrite {
 			$domain = $scheme . $host;
 		}
 
-		return str_replace( $domain, $this->cdn_url, $match[0] );
+		// Only a value that starts with the site address is a URL to rewrite. The site
+		// address can also appear later in plain text, such as a comment.
+		if ( 0 !== strpos( $match[0], $domain ) ) {
+			return $match[0];
+		}
+
+		// A srcset lists more URLs, each after a comma.
+		return preg_replace_callback(
+			'#(^|,\s*)' . preg_quote( $domain, '#' ) . '#',
+			function ( $parts ) {
+				return $parts[1] . $this->cdn_url;
+			},
+			$match[0]
+		);
 
 	}
 	/*

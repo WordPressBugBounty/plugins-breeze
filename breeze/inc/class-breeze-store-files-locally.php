@@ -79,17 +79,18 @@ class Breeze_Store_Files {
 		$files_dir        = $files_dir . 'google/fonts/';
 		$stored_files_uri = $stored_files_uri . 'google/fonts/';
 
-		// Extract Google Fonts declarations using link tags
-		$pattern = '/<link[^>]+?href=["\'](https:\/\/fonts\.googleapis\.com\/css[^"\']+)["\'][^>]+?>/i';
-		preg_match_all( $pattern, $html, $matches );
+		// Extract Google Fonts declarations using link tags. href can be the last attribute.
+		$pattern = '/<link[^>]+?href=["\']((?:https?:)?\/\/fonts\.googleapis\.com\/css[^"\']+)["\'][^>]*>/i';
+		preg_match_all( $pattern, $html, $matches, PREG_SET_ORDER );
 
-		$font_declarations = $matches[1];
-
-		foreach ( $font_declarations as $font_href ) {
+		foreach ( $matches as $match ) {
+			$font_tag  = $match[0];
+			$font_href = $match[1];
 
 			// WordPress prints "&" as "&#038;" in the href. Left encoded, the "#" starts a
 			// URL fragment and every query parameter after the first is never sent to Google.
-			$font_url = html_entity_decode( $font_href, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			// Themes may print "//fonts.googleapis.com" or "http://", so always download over https.
+			$font_url = set_url_scheme( html_entity_decode( $font_href, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), 'https' );
 
 			// The regex above already anchors the URL to fonts.googleapis.com,
 			// but re-validate explicitly in case the pattern is ever loosened.
@@ -138,8 +139,10 @@ class Breeze_Store_Files {
 
 			$local_css = $this->rewrite_google_fonts_files( $font_content, $font_title, $file_dir, $stored_file_uri );
 
+			// Replace within the matched tag only. "//fonts.googleapis.com/..." is also part of
+			// "https://fonts.googleapis.com/...", so a page-wide replace would leave "https:https://...".
 			if ( $local_css ) {
-				$html = str_replace( $font_href, esc_url( $local_css ), $html );
+				$html = str_replace( $font_tag, str_replace( $font_href, esc_url( $local_css ), $font_tag ), $html );
 			}
 		}
 

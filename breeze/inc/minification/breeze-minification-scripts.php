@@ -650,7 +650,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 			// the old bundle instead of overwriting the one that HTML sitting in
 			// the page/Varnish/CDN cache is still requesting.
 			$bundle_input    = $this->full_script . '|' . implode( '', $this->uncompressed_inline );
-			$this->file_name = $this->create_cache_file_name() . '-' . Breeze_MinificationCache::content_hash( $bundle_input );
+			$this->file_name = $this->bundle_file_name( 'js', $bundle_input );
 			$ccheck          = new Breeze_MinificationCache( $this->file_name, 'js' );
 
 			// The name encodes the input, so a hit is by definition the minified
@@ -829,7 +829,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 				if ( $mark_used ) {
 					$this->mark_bundle_used( $cache_directory . $cache->get_file_name() );
 				}
-				$this->url = breeze_CACHE_URL . breeze_effective_user_type() . $cache->getname() . '?ver=' . time();
+				$this->url = breeze_CACHE_URL . breeze_effective_user_type() . $cache->getname();
 				$this->url = $this->url_replace_cdn( $this->url );
 			} else {
 				// The bundle could not be produced for THIS request (usually
@@ -847,8 +847,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 				$minifier_info = explode( '_breezejsgroup_', $js_min, 2 );
 				$remaining     = explode( '_hashchanged_', $minifier_info[1], 2 );
 				$js_code       = $remaining[0];
-				$file_name     = $this->create_cache_file_name( '', 0, 50 ) . '-' . $minifier_info[0]
-					. '-' . Breeze_MinificationCache::content_hash( $js_code );
+				$file_name     = $this->bundle_file_name( 'js', $js_code, $minifier_info[0] );
 
 				$cache = new Breeze_MinificationCache( $file_name, 'js' );
 				if ( ! $cache->has_usable_copy() ) {
@@ -863,7 +862,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 					if ( $mark_used ) {
 						$this->mark_bundle_used( $cache_directory . $cache->get_file_name() );
 					}
-					$url = breeze_CACHE_URL . breeze_effective_user_type() . $cache->getname() . '?ver=' . time();
+					$url = breeze_CACHE_URL . breeze_effective_user_type() . $cache->getname();
 					if ( true === $this->delay_javascript && is_numeric( $old_url ) && $this->ignore_from_delay( $js_code ) ) {
 						$this->url_group_head['defer'] = $this->url_replace_cdn( $url );
 					} elseif ( true === $this->is_inline_delay_on && is_numeric( $old_url ) && $this->is_inline_delay( $js_code ) ) {
@@ -878,8 +877,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 				$minifier_info = explode( '_breezejsgroup_', $js_min, 2 );
 				$remaining     = explode( '_hashchanged_', $minifier_info[1], 2 );
 				$js_code       = $remaining[0];
-				$file_name     = $this->create_cache_file_name( '', 0, 50 ) . '-' . $minifier_info[0]
-					. '-' . Breeze_MinificationCache::content_hash( $js_code );
+				$file_name     = $this->bundle_file_name( 'js', $js_code, $minifier_info[0] );
 
 				$cache = new Breeze_MinificationCache( $file_name, 'js' );
 				if ( ! $cache->has_usable_copy() ) {
@@ -894,7 +892,7 @@ class Breeze_MinificationScripts extends Breeze_MinificationBase {
 					if ( $mark_used ) {
 						$this->mark_bundle_used( $cache_directory . $cache->get_file_name() );
 					}
-					$url = breeze_CACHE_URL . breeze_effective_user_type() . $cache->getname() . '?ver=' . time();
+					$url = breeze_CACHE_URL . breeze_effective_user_type() . $cache->getname();
 					if ( true === $this->delay_javascript && is_numeric( $old_url ) && $this->ignore_from_delay( $js_code ) ) {
 						$this->url_group_footer['defer'] = $this->url_replace_cdn( $url );
 					} elseif ( true === $this->is_inline_delay_on && is_numeric( $old_url ) && $this->is_inline_delay( $js_code ) ) {

@@ -645,11 +645,15 @@ class Breeze_MinificationCache {
 	 *
 	 * Called only when a post is trashed or permanently deleted — the one
 	 * moment we can be certain that no page (the origin HTML cache or the
-	 * Varnish/CDN edge) will ever request that post's bundles again. Bundle
-	 * filenames embed the post identity "<sanitized-url>-<blog>-<post_id>"
-	 * (see Breeze_MinificationBase::create_cache_file_name()), so we delete
-	 * only the files carrying THIS post's exact identity and leave every other
-	 * page's bundles untouched.
+	 * Varnish/CDN edge) will ever request that post's bundles again. Only
+	 * files carrying THIS post's exact identity "<sanitized-url>-<blog>-<post_id>"
+	 * (see Breeze_MinificationBase::create_cache_file_name()) are deleted and
+	 * every other page's bundles are left untouched.
+	 *
+	 * Bundles are named by content and shared between pages by default
+	 * (see Breeze_MinificationBase::bundle_file_name()), so they carry no post
+	 * identity and are left to maybe_sweep_orphans(). This only matches when
+	 * the breeze_minify_bundle_name filter puts the post identity in the name.
 	 *
 	 * We never delete bundles by file age: a stable third-party asset keeps an
 	 * old mtime precisely because its content never changes, yet it stays

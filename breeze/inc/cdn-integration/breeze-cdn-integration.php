@@ -49,6 +49,13 @@ class Breeze_CDN_Integration {
 			return;
 		}
 
+		// Leave values that are not plain URLs unchanged.
+		if ( empty( $cdn_integration['cdn-exclude-content'] ) || ! is_array( $cdn_integration['cdn-exclude-content'] ) ) {
+			$cdn_integration['cdn-exclude-content'] = array();
+		}
+		$cdn_integration['cdn-exclude-content'][] = '<';
+		$cdn_integration['cdn-exclude-content'][] = '>';
+
 		$rewrite = new Breeze_CDN_Rewrite( $cdn_integration );
 
 		//rewrite CDN Url to html raw
